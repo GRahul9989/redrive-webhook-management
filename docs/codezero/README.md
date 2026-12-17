@@ -1,15 +1,11 @@
-# Code0 activity evidence
+# Code0 Activity Evidence
 
-The assessment requires 3–5 actual Code0 activities. Do not fill this directory with invented prompts, outputs, or verification.
+This directory contains three documented Code0 activities completed during development and analysis of Redrive.
 
-For each real activity, save a dated record containing:
+## Activities
 
-- The task and exact prompt used.
-- The useful Code0 response and any plan questions.
-- What you independently checked (diff, test output, request trace, code search, or query plan).
-- What you accepted or rejected and why.
-- The resulting commit/test evidence and optional screenshot.
+1. [Webhook Delivery Workflow](activity-1-webhook-workflow.md) — Webhook ingestion, delivery processing, retries and redrive.
+2. [MongoDB Database Design](activity-2-database-design.md) — Mongoose models, schemas, indexes and data relationships.
+3. [API Architecture and Security](activity-3-api-security-validation.md) — Express routes, authentication, validation and error handling.
 
-Suggested activities after the relevant code exists: plan the queue, inspect the model/service layering, debug a reproduced integration issue, trace redrive end-to-end, and review the final branch. The owner of this workspace must run Code0 in VS Code and complete the records.
-
-No activity records have been completed yet.
+Each report records the Code0 analysis and the independent source-code verification performed.

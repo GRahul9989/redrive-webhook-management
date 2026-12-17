@@ -87,7 +87,7 @@ More detail is in [docs/architecture.md](docs/architecture.md), [docs/api.md](do
 **Requirements:** Node.js **20.19 or newer** (24 recommended) and npm. Docker is not required.
 
 ```bash
-git clone https://github.com/PARZIVALPRIME/Redrive.git
+git clone https://github.com/GRahul9989/redrive-webhook-management.git
 cd Redrive
 npm install
 ```
@@ -184,14 +184,13 @@ CI runs the same checks on every push.
 
 ## AI development experience: Code0
 
-> **To be completed by the author.** The assessment requires 3–5 real development activities using the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0). Record each one in [docs/codezero/](docs/codezero/), then summarise them here. Include the prompt, how Code0 helped, what you checked yourself with tests, requests, or code reading, and the outcome.
+I used the Code0 VS Code extension for three read-only codebase analysis activities. For each activity, I reviewed the relevant source files independently and documented the findings. Code0 did not modify the application source code during these activities.
 
 | # | Task | How Code0 helped | What I verified independently | Outcome |
 |---|---|---|---|---|
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-
+| 1 | Webhook delivery workflow | Traced webhook ingestion, signature verification, event and delivery creation, worker claims, retries, dead-letter handling and redrive. | Inspected `ingest.js`, `worker.js`, `claim.js` and `routes.js`. | Documented the end-to-end workflow and verified how redrive creates linked delivery records. ([Activity 1 evidence](docs/codezero/activity-1-webhook-workflow.md)) |
+| 2 | MongoDB database design | Explained the five Mongoose models, embedded schemas, references, validation, indexes and TTL retention. | Inspected `server/src/models/index.js` and checked schema and index definitions. | Documented model relationships, index behavior and TTL limitations. ([Activity 2 evidence](docs/codezero/activity-2-database-design.md)) |
+| 3 | API architecture and security | Traced Express route registration, JWT authentication, request validation, error handling and frontend API communication. | Inspected backend middleware, routes, configuration, seed script and `client/src/api.js`. | Documented authentication, validation and frontend/backend integration. ([Activity 3 evidence](docs/codezero/activity-3-api-security-validation.md)) |
 ## Known limitations
 
 - **Delivery is at least once.** A receiver may see the same `webhook-id` twice after a crash or lost lease and should deduplicate on it. Exactly-once delivery is not claimed.
