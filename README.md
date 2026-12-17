@@ -88,7 +88,7 @@ More detail is in [docs/architecture.md](docs/architecture.md), [docs/api.md](do
 
 ```bash
 git clone https://github.com/GRahul9989/redrive-webhook-management.git
-cd Redrive
+cd redrive-webhook-management
 npm install
 ```
 
