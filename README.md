@@ -102,13 +102,13 @@ Open **http://localhost:5173** and sign in with the email and password printed i
 
 ```bash
 npm run setup                     # creates .env with generated secrets and prints your sign-in password
-# For MongoDB Atlas instead of local mongod:
+# For MongoDB Atlas, configure its URI (and allow this computer in Network Access):
 #   npm run setup -- --force --mongo "mongodb+srv://USER:PASSWORD@cluster.example.mongodb.net/redrive"
 npm run seed                      # first run only; clears Redrive collections and loads demo data
 npm run dev
 ```
 
-For Atlas, add your current IP under **Network Access → IP Access List**. If the API cannot reach MongoDB, it exits with a message explaining what to check.
+For Atlas, add your current IP under **Network Access → IP Access List**. If the API cannot reach MongoDB, it exits with a message explaining what to check. A `MONGODB_URI` set in the shell or system environment takes precedence over the value in `.env`. For a database-free run, use Option A instead of `seed` and `dev`.
 
 `npm run setup` sets `ALLOW_PRIVATE_DESTINATIONS=true` so the bundled `localhost` receiver works. **Set it to `false` for anything internet-facing.**
 

@@ -49,13 +49,15 @@ npm install
   npm run setup
   ```
 
-  This generates secure secrets and **prints your sign-in password**. To use MongoDB Atlas, run this instead:
+  This generates secure secrets and **prints your sign-in password**. For the easiest run, continue with **Option A** (`npm run dev:memory`); setup does not install or start a persistent MongoDB server.
+  To use MongoDB Atlas, run this instead:
 
   ```powershell
   npm run setup -- --force --mongo "mongodb+srv://USER:PASSWORD@your-cluster.mongodb.net/redrive"
   ```
 
 Your **sign-in email** is the `OWNER_EMAIL` line in `.env`. Your **sign-in password** is the `OWNER_PASSWORD` line. Keep `.env` private. It is ignored by Git and is never pushed.
+If `npm run setup` prints a local MongoDB URI but `npm run seed` tries another database, check whether `MONGODB_URI` is set in your shell or system environment; it overrides `.env`.
 
 ## Step 5 — Start Redrive
 

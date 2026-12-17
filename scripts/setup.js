@@ -8,6 +8,7 @@ const envPath = `${root}.env`;
 const args = process.argv.slice(2);
 const mongoIndex = args.indexOf('--mongo');
 const mongoUri = mongoIndex >= 0 ? args[mongoIndex + 1] : null;
+const configuredMongoUri = mongoUri ?? 'mongodb://127.0.0.1:27017/redrive';
 
 if (existsSync(envPath) && !args.includes('--force')) {
   console.log('.env already exists; nothing changed. Use "npm run setup -- --force" to regenerate it.');
@@ -36,4 +37,10 @@ console.log('Created .env with generated secrets (it is git-ignored).');
 console.log(`  Sign-in email:    ${email}`);
 console.log(`  Sign-in password: ${ownerPassword}`);
 console.log(mongoUri ? '  MongoDB:          connection string from --mongo' : '  MongoDB:          mongodb://127.0.0.1:27017/redrive (edit MONGODB_URI for Atlas)');
-console.log('Next: npm run seed && npm run dev   (or skip MongoDB entirely with: npm run dev:memory)');
+console.log('Next: npm run dev:memory   (temporary database; no MongoDB setup required)');
+console.log('For persistent MongoDB, configure MONGODB_URI first, then run: npm run seed && npm run dev');
+if (process.env.MONGODB_URI && process.env.MONGODB_URI !== configuredMongoUri) {
+  console.warn(
+    'Warning: MONGODB_URI is also set in this process environment and will override the value in .env.',
+  );
+}

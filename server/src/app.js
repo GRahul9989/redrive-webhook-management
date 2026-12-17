@@ -20,7 +20,25 @@ export function createApp({ logger = pino({ level: 'silent' }), workerState = ()
     res.setHeader('x-request-id', req.id);
     next();
   });
-  app.use(pinoHttp({ logger, genReqId: (req) => req.id }));
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => req.id,
+      serializers: {
+        req: (req) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url,
+          query: req.query,
+          params: req.params,
+          remoteAddress: req.remoteAddress,
+          remotePort: req.remotePort,
+          userAgent: req.headers?.['user-agent'],
+        }),
+        res: (res) => ({ statusCode: res.statusCode }),
+      },
+    }),
+  );
   app.use(helmet({ crossOriginEmbedderPolicy: false }));
   app.get('/healthz', (_req, res) => {
     const ready = mongoose.connection.readyState === 1;

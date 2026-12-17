@@ -7,7 +7,16 @@ import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { Destination, Delivery, Event, Source, User } from '../models/index.js';
 
-await mongoose.connect(env.MONGODB_URI);
+try {
+  await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
+} catch (error) {
+  console.error(
+    'Could not connect to MongoDB. Check MONGODB_URI and, for Atlas, allow this computer in Network Access.',
+  );
+  console.error('For a temporary database-free demo, run "npm run dev:memory" instead of "npm run seed".');
+  console.error(`MongoDB error: ${error.message}`);
+  process.exit(1);
+}
 await Promise.all([
   User.deleteMany({}),
   Source.deleteMany({}),
