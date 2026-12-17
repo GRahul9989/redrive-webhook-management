@@ -65,6 +65,7 @@ const eventSchema = new Schema(
     body: { type: Buffer, required: true },
     bodySize: { type: Number, required: true },
     contentType: { type: String, default: 'application/octet-stream' },
+    eventType: { type: String, default: null, maxlength: 100 },
     ip: { type: String },
     signature: {
       status: { type: String, enum: ['verified', 'failed', 'not_configured'], required: true },

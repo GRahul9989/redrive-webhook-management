@@ -43,9 +43,41 @@ function useLiveUpdates(enabled) {
     };
     source.addEventListener('event.created', refresh);
     source.addEventListener('delivery.updated', refresh);
+    source.addEventListener('system.updated', () => client.invalidateQueries({ queryKey: queryKeys.system }));
     return () => source.close();
   }, [client, enabled]);
   return connected;
+}
+
+function useSystem() {
+  return useQuery({ queryKey: queryKeys.system, queryFn: () => api('/api/system'), refetchInterval: 15000 });
+}
+
+function LiveEndpointPanel() {
+  const { data } = useSystem();
+  if (!data) return null;
+  const { tunnel, github, traffic } = data;
+  const githubSource = github.sourceId ? `/inbox?sourceId=${github.sourceId}` : '/inbox';
+  return (
+    <div className="panel live-panel">
+      <div className="panel-heading"><div><h2>Live webhook endpoint</h2><p className="muted">How webhooks reach this Redrive right now</p></div><span className={statusClass(tunnel.status === 'online' ? 'succeeded' : tunnel.status === 'error' ? 'failed' : 'cancelled')}>{tunnel.status === 'online' ? 'public' : tunnel.status === 'error' ? 'tunnel error' : 'local only'}</span></div>
+      <dl className="live-list">
+        <div><dt>Public URL</dt><dd>{tunnel.status === 'online'
+          ? <><code>{tunnel.url}/in/&lt;source-token&gt;</code><small>Only the webhook endpoint is public; this dashboard stays on your computer. Copy a full URL from Sources &amp; destinations.</small></>
+          : tunnel.status === 'error' ? <span className="form-error">{tunnel.message}</span>
+          : tunnel.status === 'starting' ? 'Opening tunnel…'
+          : <span className="muted">Off. Add <code>NGROK_AUTHTOKEN</code> to <code>.env</code> and restart to receive webhooks from the internet.</span>}</dd></div>
+        <div><dt>GitHub</dt><dd>{github.status === 'active'
+          ? <>Webhook active on <a className="text-link" href={`https://github.com/${github.repo}`} target="_blank" rel="noreferrer">{github.repo}</a>. Push a commit, star the repo, or open an issue; it <Link className="text-link" to={githubSource}>appears in the Inbox</Link> within seconds.</>
+          : github.status === 'error' ? <span className="form-error">{github.message}</span>
+          : github.status === 'starting' ? 'Registering webhook…'
+          : <span className="muted">Off. Set <code>GITHUB_TOKEN</code> and <code>GITHUB_REPO</code> to receive real GitHub events.</span>}</dd></div>
+        <div><dt>Auto traffic</dt><dd>{traffic.status === 'running'
+          ? <>A sample webhook every {traffic.seconds}s via the {traffic.target === 'public' ? 'public internet URL' : 'local API'} · {traffic.sent} sent</>
+          : <span className="muted">Off. Set <code>DEMO_TRAFFIC_SECONDS</code> (for example, 10) to send sample webhooks automatically.</span>}</dd></div>
+      </dl>
+    </div>
+  );
 }
 
 const simulationMessages = {
@@ -118,6 +150,8 @@ function Brand() {
 
 function AppShell({ email, onLogout, children }) {
   const live = useLiveUpdates(true);
+  const { data: system } = useSystem();
+  const isPublic = system?.tunnel.status === 'online';
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -131,6 +165,7 @@ function AppShell({ email, onLogout, children }) {
         </nav>
         <div className="sidebar-bottom">
           <div className="live-state"><i className={live ? 'live-dot' : 'live-dot offline'} />{live ? 'Live updates on' : 'Polling fallback'}</div>
+          <div className="live-state"><i className={isPublic ? 'live-dot' : 'live-dot offline'} />{isPublic ? 'Public endpoint online' : 'Local only'}</div>
           <div className="account-row"><div className="avatar">{email?.[0]?.toUpperCase() ?? 'O'}</div><span className="account-email">{email}</span><button aria-label="Sign out" className="icon-button" onClick={onLogout}>↗</button></div>
         </div>
       </aside>
@@ -158,6 +193,7 @@ function OverviewPage() {
         <p className="muted">A clear view of what arrived and what your destinations did with it.</p>
       </PageHeader>
       {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
+      <LiveEndpointPanel />
       <div className="stats-grid">
         <StatCard label="Events captured" value={stats?.events} note="Across all sources" />
         <StatCard label="Delivered" value={statuses.succeeded ?? 0} note="Successful deliveries" />
@@ -217,7 +253,7 @@ function InboxPage({ setNotice }) {
       {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
       {query.isLoading ? <div className="panel skeleton-row" /> : query.data?.data?.length ? (
         <div className="panel table-panel"><table><thead><tr><th>Event</th><th>Source</th><th>Signature</th><th>Delivery</th><th>Received</th></tr></thead><tbody>
-          {query.data.data.map((event) => <tr key={event._id} className={Date.now() - new Date(event.receivedAt).getTime() < 15000 ? 'fresh-row' : undefined}><td><Link className="event-link" to={`/events/${event._id}`}><strong>{event.method}</strong><code>{event.path}</code><small>{shortId(event._id)}</small>{event.duplicateOf && <span className="status status-duplicate">duplicate</span>}</Link></td><td>{sourcesQuery.data?.find((source) => source._id === event.sourceId)?.name ?? shortId(event.sourceId)}</td><td><span className={statusClass(event.signature.status)}>{event.signature.status.replaceAll('_', ' ')}</span></td><td><DeliverySummary summary={event.deliverySummary} /></td><td>{dateText(event.receivedAt)}</td></tr>)}
+          {query.data.data.map((event) => <tr key={event._id} className={Date.now() - new Date(event.receivedAt).getTime() < 15000 ? 'fresh-row' : undefined}><td><Link className="event-link" to={`/events/${event._id}`}><strong>{event.method}</strong><code>{event.eventType ?? event.path}</code><small>{shortId(event._id)}</small>{event.duplicateOf && <span className="status status-duplicate">duplicate</span>}</Link></td><td>{sourcesQuery.data?.find((source) => source._id === event.sourceId)?.name ?? shortId(event.sourceId)}</td><td><span className={statusClass(event.signature.status)}>{event.signature.status.replaceAll('_', ' ')}</span></td><td><DeliverySummary summary={event.deliverySummary} /></td><td>{dateText(event.receivedAt)}</td></tr>)}
         </tbody></table></div>
       ) : <div className="panel"><EmptyState title="No webhooks captured" text="Send a test event or point a provider to one of your source URLs." action={<Link className="button button-secondary" to="/sources">Set up a source</Link>} /></div>}
     </section>
@@ -246,7 +282,7 @@ function EventPage({ setNotice }) {
   const event = query.data;
   return (
     <section>
-      <PageHeader eyebrow="EVENT DETAIL" title={<>{event.method} <code className="title-code">{event.path}</code></>} action={<button className="button button-secondary" onClick={() => navigator.clipboard.writeText(event.bodyText)}>Copy payload</button>}>
+      <PageHeader eyebrow="EVENT DETAIL" title={<>{event.method} <code className="title-code">{event.eventType ?? event.path}</code></>} action={<button className="button button-secondary" onClick={() => navigator.clipboard.writeText(event.bodyText)}>Copy payload</button>}>
         <p className="muted">Received {dateText(event.receivedAt)} · {event.bodySize} bytes · {shortId(event._id)}</p>
       </PageHeader>
       <div className="detail-grid">
@@ -395,6 +431,8 @@ function SourcesPage({ setNotice }) {
     onSuccess: () => setNotice('Test delivery queued.'),
   });
   const simulate = useSimulate(setNotice);
+  const { data: system } = useSystem();
+  const publicBase = system?.tunnel.status === 'online' ? system.tunnel.url : null;
   const removeDestination = useMutation({
     mutationFn: (id) => api(`/api/destinations/${id}`, { method: 'DELETE' }),
     onSuccess: async () => {
@@ -410,7 +448,7 @@ function SourcesPage({ setNotice }) {
       </PageHeader>
       {createdSecret && <div className="panel secret-notice"><div><strong>Copy this destination signing secret now</strong><code>{createdSecret}</code><small>It is not available from later API reads.</small></div><button className="button button-secondary" onClick={async () => { await navigator.clipboard.writeText(createdSecret); setCreatedSecret(''); setNotice('Signing secret copied.'); }}>Copy and dismiss</button></div>}
       {showNew && <SourceForm onCancel={() => setShowNew(false)} error={formError} onSubmit={(body) => createSource.mutate(body)} busy={createSource.isPending} />}
-      {query.data?.length ? query.data.map((source) => <SourceCard key={source._id} source={source} expanded={expanded === source._id} onToggle={() => setExpanded(expanded === source._id ? '' : source._id)} onSourceToggle={(enabled) => toggleSource.mutate({ id: source._id, enabled })} onDelete={() => { if (window.confirm('Delete this source? Sources with captured events cannot be deleted.')) deleteSource.mutate(source._id); }} onEditSource={(body) => editSource.mutate({ id: source._id, body })} onAddDestination={(body) => createDestination.mutate({ id: source._id, body })} onEditDestination={(id, body) => editDestination.mutate({ id, body })} onTest={(id) => testDestination.mutate(id)} onSimulate={(kind) => simulate.mutate({ sourceId: source._id, kind })} simulating={simulate.isPending} onDeleteDestination={(id) => { if (window.confirm('Delete this destination? Pending deliveries will be cancelled.')) removeDestination.mutate(id); }} />) : !showNew && <div className="panel"><EmptyState title="No sources configured" text="Create a source to get a unique URL for incoming webhooks." action={<button className="button button-primary" onClick={() => setShowNew(true)}>Create source</button>} /></div>}
+      {query.data?.length ? query.data.map((source) => <SourceCard key={source._id} source={source} publicBase={publicBase} expanded={expanded === source._id} onToggle={() => setExpanded(expanded === source._id ? '' : source._id)} onSourceToggle={(enabled) => toggleSource.mutate({ id: source._id, enabled })} onDelete={() => { if (window.confirm('Delete this source? Sources with captured events cannot be deleted.')) deleteSource.mutate(source._id); }} onEditSource={(body) => editSource.mutate({ id: source._id, body })} onAddDestination={(body) => createDestination.mutate({ id: source._id, body })} onEditDestination={(id, body) => editDestination.mutate({ id, body })} onTest={(id) => testDestination.mutate(id)} onSimulate={(kind) => simulate.mutate({ sourceId: source._id, kind })} simulating={simulate.isPending} onDeleteDestination={(id) => { if (window.confirm('Delete this destination? Pending deliveries will be cancelled.')) removeDestination.mutate(id); }} />) : !showNew && <div className="panel"><EmptyState title="No sources configured" text="Create a source to get a unique URL for incoming webhooks." action={<button className="button button-primary" onClick={() => setShowNew(true)}>Create source</button>} /></div>}
     </section>
   );
 }
@@ -437,11 +475,11 @@ function SourceForm({ onSubmit, onCancel, error, busy }) {
   </form>;
 }
 
-function SourceCard({ source, expanded, onToggle, onSourceToggle, onDelete, onEditSource, onAddDestination, onEditDestination, onTest, onSimulate, simulating, onDeleteDestination }) {
+function SourceCard({ source, publicBase, expanded, onToggle, onSourceToggle, onDelete, onEditSource, onAddDestination, onEditDestination, onTest, onSimulate, simulating, onDeleteDestination }) {
   const [showForm, setShowForm] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [copied, setCopied] = useState(false);
-  const url = `${window.location.origin}${source.ingestUrl}`;
+  const url = `${publicBase ?? window.location.origin}${source.ingestUrl}`;
   const copy = async () => {
     await navigator.clipboard.writeText(url);
     setCopied(true);

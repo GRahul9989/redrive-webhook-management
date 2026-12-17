@@ -4,6 +4,7 @@ import pino from 'pino';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { startWorker } from './engine/worker.js';
+import { startPublicAccess } from './public/index.js';
 
 const logger = pino({ level: env.NODE_ENV === 'development' ? 'debug' : 'info' });
 try {
@@ -18,8 +19,10 @@ try {
 }
 let worker = startWorker({ logger });
 const app = createApp({ logger, workerState: () => worker });
-const server = app.listen(env.PORT, () => {
+let stopPublicAccess = async () => {};
+const server = app.listen(env.PORT, async () => {
   logger.info({ port: env.PORT }, 'Redrive API listening');
+  stopPublicAccess = await startPublicAccess({ logger });
 });
 
 let closing = false;
@@ -27,6 +30,7 @@ async function shutdown(signal) {
   if (closing) return;
   closing = true;
   logger.info({ signal }, 'Shutting down');
+  await stopPublicAccess();
   await worker.stop();
   await new Promise((resolve, reject) =>
     server.close((error) => (error ? reject(error) : resolve())),

@@ -104,6 +104,7 @@ for (let index = 0; index < 40; index += 1) {
     body: rawBody,
     bodySize: rawBody.length,
     contentType: 'application/json',
+    eventType: type,
     signature: isInvalid
       ? { status: 'failed', reason: 'Signature mismatch (seeded sample)' }
       : index % 4 === 0

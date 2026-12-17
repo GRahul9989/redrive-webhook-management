@@ -4,6 +4,9 @@ import { z } from 'zod';
 
 loadDotEnv({ path: fileURLToPath(new URL('../../../.env', import.meta.url)) });
 
+const emptyToUndefined = (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
+const optionalString = z.preprocess(emptyToUndefined, z.string().trim().optional());
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -22,6 +25,16 @@ const schema = z.object({
     .default(false),
   RECEIVER_URL: z.string().url().default('http://localhost:4100/hooks'),
   RECEIVER_SECRET: z.string().min(16).default('local-demo-secret-change-me'),
+  // Public webhook access (all optional). Empty values in .env are treated as "not set".
+  NGROK_AUTHTOKEN: optionalString,
+  NGROK_DOMAIN: optionalString,
+  INGEST_PORT: z.coerce.number().int().positive().default(4001),
+  GITHUB_TOKEN: optionalString,
+  GITHUB_REPO: z.preprocess(
+    emptyToUndefined,
+    z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'GITHUB_REPO must look like owner/repo').optional(),
+  ),
+  DEMO_TRAFFIC_SECONDS: z.coerce.number().min(0).max(3600).default(0),
 });
 
 export function loadEnv(source = process.env) {

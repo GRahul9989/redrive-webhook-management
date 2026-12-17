@@ -8,6 +8,7 @@ import { AppError } from '../lib/errors.js';
 import { eventBus, publish } from '../lib/eventBus.js';
 import { toBuffer } from '../lib/bytes.js';
 import { buildSampleRequest } from '../lib/sampleWebhooks.js';
+import { publicState } from '../public/state.js';
 import { assertPublicHttpUrl } from '../lib/urlGuard.js';
 import { validate } from '../lib/validate.js';
 import { requireAuth, setSessionCookie, clearSessionCookie } from '../middleware/auth.js';
@@ -278,6 +279,7 @@ router.post('/destinations/:id/test', asyncRoute(async (req, res) => {
     headers: [{ name: 'content-type', value: 'application/json' }],
     body: Buffer.from(JSON.stringify({ type: 'redrive.test', createdAt: new Date().toISOString() })),
     bodySize: 64,
+    eventType: 'redrive.test',
     signature: { status: 'not_configured' },
   });
   const delivery = await Delivery.create({
@@ -508,6 +510,10 @@ router.get('/stats/overview', asyncRoute(async (_req, res) => {
     },
   });
 }));
+
+router.get('/system', (_req, res) => {
+  res.json({ data: publicState });
+});
 
 router.get('/stream', (req, res, next) => {
   if (!req.cookies?.redrive_session) return next(new AppError(401, 'UNAUTHENTICATED', 'Sign in to continue.'));

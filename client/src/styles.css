@@ -79,6 +79,14 @@ code, pre { font-family: var(--mono); }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 16px; box-shadow: 0 1px 2px #18212b04; }
 .chart-panel { padding: 20px 22px 15px; }
 .destinations-panel > .panel-heading { padding: 20px 22px 0; }
+.live-panel { padding: 20px 22px 8px; }
+.live-list { margin: 14px 0 0; }
+.live-list > div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid #eff2f4; font-size: 12px; line-height: 1.55; }
+.live-list dt { color: var(--muted); }
+.live-list dd { margin: 0; overflow-wrap: anywhere; }
+.live-list dd small { display: block; color: var(--muted); margin-top: 3px; }
+.live-list code { font-size: 11px; }
+@media (max-width: 480px) { .live-list > div { grid-template-columns: 1fr; gap: 3px; } }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .panel-heading h2, .panel-heading h3 { margin: 0; font: 600 15px var(--display); color: #263340; }
 .panel-heading p { margin: 5px 0 0; }

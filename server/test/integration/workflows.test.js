@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { claimDelivery } from '../../src/engine/claim.js';
 import { processClaim, recoverUnfannedEvents } from '../../src/engine/worker.js';
+import { startAutoTraffic } from '../../src/public/traffic.js';
 import { Destination, Delivery, Event, Source, User } from '../../src/models/index.js';
 
 let mongo;
@@ -311,5 +312,45 @@ describe('Redrive core workflows', () => {
       .set('Cookie', cookie)
       .send({ kind: 'unknown' })
       .expect(400);
+  });
+
+  it('labels captured events with their type', async () => {
+    const body = Buffer.from('{"action":"created","starred_at":null}');
+    const headers = { ...signedHeaders(body, 'typed-1'), 'x-github-event': 'star' };
+    const response = await request(app).post(`/in/${source.token}`).set(headers).set('content-type', 'application/octet-stream').send(body).expect(202);
+    await expect(Event.findById(response.body.eventId).then((event) => event.eventType)).resolves.toBe('star.created');
+  });
+
+  it('exposes only the webhook endpoint on the public ingest-only app', async () => {
+    const publicApp = createApp({ ingestOnly: true });
+    await request(publicApp).get('/api/sources').set('Cookie', cookie).expect(404);
+    await request(publicApp).post('/api/auth/login').send({ email: 'owner@example.test', password: 'password' }).expect(404);
+    const body = Buffer.from('{"type":"order.created"}');
+    const response = await request(publicApp).post(`/in/${source.token}`).set(signedHeaders(body, 'public-1')).set('content-type', 'application/octet-stream').send(body).expect(202);
+    await expect(Event.exists({ _id: response.body.eventId })).resolves.toBeTruthy();
+  });
+
+  it('reports public endpoint status to the signed-in owner', async () => {
+    await request(app).get('/api/system').expect(401);
+    const response = await request(app).get('/api/system').set('Cookie', cookie).expect(200);
+    expect(response.body.data).toMatchObject({ tunnel: { status: 'disabled' }, traffic: { status: 'disabled' } });
+  });
+
+  it('sends automatic webhooks through the ingest endpoint without any clicks', async () => {
+    const server = createApp().listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const stop = startAutoTraffic({
+      seconds: 0.2,
+      localBaseUrl: `http://127.0.0.1:${server.address().port}`,
+      logger: { warn: () => {} },
+    });
+    try {
+      await expect.poll(() => Event.countDocuments({}), { timeout: 5000, interval: 200 }).toBeGreaterThanOrEqual(3);
+      const typed = await Event.findOne({ eventType: { $ne: null } });
+      expect(typed).toBeTruthy();
+    } finally {
+      stop();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });

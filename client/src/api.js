@@ -32,4 +32,5 @@ export const queryKeys = {
   event: (id) => ['event', id],
   deliveries: ['deliveries'],
   sources: ['sources'],
+  system: ['system'],
 };

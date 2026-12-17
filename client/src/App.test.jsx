@@ -43,6 +43,13 @@ beforeEach(() => {
       return { ok: true, status: 200, json: async () => ({ data: [], nextCursor: null }) };
     }
     if (path === '/api/sources') return jsonResponse(200, []);
+    if (path === '/api/system') {
+      return jsonResponse(200, {
+        tunnel: { status: 'online', url: 'https://demo.ngrok-free.app' },
+        github: { status: 'active', repo: 'owner/repo', sourceId: null },
+        traffic: { status: 'running', seconds: 10, target: 'public', sent: 3 },
+      });
+    }
     return jsonResponse(404);
   });
   globalThis.EventSource = class {
@@ -70,6 +77,9 @@ describe('Redrive application shell', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument());
     await waitFor(() => expect(screen.getByText('Live updates on')).toBeInTheDocument());
+    expect(await screen.findByText('Public endpoint online')).toBeInTheDocument();
+    expect(screen.getByText('https://demo.ngrok-free.app/in/<source-token>')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'owner/repo' })).toHaveAttribute('href', 'https://github.com/owner/repo');
   });
 
   it('shows a useful empty state when no webhooks have arrived', async () => {

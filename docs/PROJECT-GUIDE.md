@@ -98,6 +98,26 @@ The `mongodb-memory-server` package downloads the official `mongod` binary once 
 
 > **Why Atlas failed on the company laptop:** a corporate security agent (Netskope) inspects encrypted traffic. Two of the three Atlas servers connected, but the third was rejected during the TLS handshake (`ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR`). A MongoDB replica set needs its primary to write, so the connection fails. That is a network policy, not an application bug; `dev:local` avoids the dependency entirely.
 
+### 4.1 Going live on the internet (ngrok, GitHub, and automatic traffic) `[server/src/public/]`
+
+Webhook providers such as GitHub cannot call `localhost`. When `.env` has the optional settings, `startPublicAccess()` runs right after the API starts:
+
+```
+ GitHub / anyone on the internet
+          │  HTTPS
+          ▼
+  https://xxxx.ngrok-free.app ──ngrok tunnel──► 127.0.0.1:4001   ingest-only Express app (only /in/... and /)
+                                                       │  same ingest code, same MongoDB
+  http://localhost:5173 (dashboard, private) ──► 127.0.0.1:4000   full API (never tunnelled)
+```
+
+1. **Ingest-only server + ngrok** (`NGROK_AUTHTOKEN`): `createApp({ ingestOnly: true })` builds an Express app with **only** the webhook route. It listens on port 4001, and the **ngrok Node SDK** (`@ngrok/ngrok`, in-process, with no separate install) publishes it on a public HTTPS URL. *Interview point:* "I didn't tunnel the whole API. Only the endpoint providers need is public, so the dashboard and management API aren't exposed to the internet." A test proves that `/api/*` returns 404 on the public app.
+2. **GitHub auto-registration** (`GITHUB_TOKEN`, `GITHUB_REPO`): it creates a source `GitHub · owner/repo` with a random HMAC secret. Then it calls the GitHub REST API to delete stale hooks from earlier runs and `POST /repos/{repo}/hooks` with the public URL and secret. GitHub immediately sends a **`ping`** event; after that, every push, star, issue, or pull request arrives signed. On shutdown, the hook is deleted.
+3. **Automatic traffic** (`DEMO_TRAFFIC_SECONDS`): a timer sends realistic sample webhooks, mostly valid with some tampered and duplicate ones, to sources that have destinations. When the tunnel is up, they go **through the public URL**, so each one makes a real round trip over the internet. GitHub's source is excluded so it only contains genuine GitHub events.
+4. **Status:** each feature reports to `publicState`, exposed through `GET /api/system` and pushed over SSE as `system.updated`. The Overview's **Live webhook endpoint** panel and the sidebar's **Public endpoint online** dot read it. If any part fails, such as a wrong token, missing permission, or blocked network, the app **keeps running locally** and the panel shows why.
+
+**Event types:** `lib/eventType.js` labels every event from provider headers, such as `x-github-event` plus the payload's `action`, giving `issues.opened`. It falls back to a JSON `type` field, so the Inbox shows `push`, `star.created`, or `payment.succeeded` instead of `POST /`.
+
 ---
 
 ## 5. Every page explained
@@ -124,6 +144,7 @@ The "health at a glance" page for the **last 24 hours**:
 - **Needs attention:** deliveries that are `dead` because they used every attempt.
 - **Incoming events chart:** events per hour, computed by MongoDB with `$dateTrunc` in an aggregation pipeline.
 - **Destinations:** each destination and whether it is enabled or paused. A destination can pause itself after repeated failures.
+- **Live webhook endpoint panel** (top): the public ngrok URL, GitHub webhook status, and how many automatic webhooks were sent. It comes from `GET /api/system`; see section 4.1.
 
 Data comes from `GET /api/stats/overview`. The page refreshes on every live update and every 10 seconds.
 
@@ -343,7 +364,13 @@ server/src/
 │   ├── asyncRoute.js    Forwards async errors to the error handler
 │   ├── bytes.js         Converts MongoDB Binary back to a Buffer
 │   ├── eventBus.js      In-process publish/subscribe for live updates
+│   ├── eventType.js     Labels events (push, issues.opened, payment.succeeded) from headers or body
 │   └── sampleWebhooks.js Realistic payloads plus correct signatures for the simulator and traffic tool
+├── public/              Optional internet features (section 4.1)
+│   ├── index.js         startPublicAccess(): ingest-only server, ngrok tunnel, GitHub hook, auto traffic; stop() undoes all
+│   ├── github.js        Creates the GitHub source and registers or removes the repository webhook through the GitHub REST API
+│   ├── traffic.js       Sends automatic sample webhooks every N seconds
+│   └── state.js         Status shown at GET /api/system (no secrets)
 └── scripts/
     ├── seed.js          Wipes Redrive collections, creates owner, sources, destinations, and 40 sample events
     ├── reset.js         Clears collections
@@ -403,9 +430,15 @@ The demo receiver `[tools/receiver/src/server.js]` behaves like a real consumer.
 
 ## 11. Testing
 
-`npm test` runs 20 tests:
+`npm test` runs 30 tests:
 
-- **Unit tests:** signature verification for both schemes, including tampering and an expired timestamp; backoff growth, cap, and jitter range; and the URL guard blocking non-HTTP, private, loopback, and `localhost` destinations.
+- **Unit tests:**
+  - signature verification for both schemes, including tampering and an expired timestamp
+  - backoff growth, cap, and jitter range
+  - the URL guard blocking non-HTTP, private, loopback, and `localhost` destinations
+  - event-type detection
+  - GitHub webhook registration against a **fake GitHub API**, covering stale-hook cleanup, the correct payload, and a clear permission error
+  - the automatic traffic mix
 - **Integration tests:** they use a real temporary MongoDB, the real Express app through Supertest, and a real local HTTP receiver. They cover:
   - byte-exact capture
   - authentication and cookie flags
@@ -418,6 +451,9 @@ The demo receiver `[tools/receiver/src/server.js]` behaves like a real consumer.
   - **fail-then-succeed retry**
   - ingest URL visibility
   - the simulator's three modes
+  - event-type labelling
+  - **the public ingest-only app refusing `/api` routes**
+  - **automatic traffic arriving with no clicks**
 
 `npm run lint` runs ESLint, and `npm run build` creates the production React build. GitHub Actions CI runs audit, lint, tests, and build on every push.
 
@@ -496,14 +532,17 @@ Answer from your own **Code0** sessions recorded in `docs/codezero/`. Describe w
 
 ---
 
-## 13. Five-minute live demo script
+## 13. Five-minute live demo script (no clicking needed)
 
-1. **Start:** run `npm run dev:local` and sign in.
-2. **Overview:** "These are the last 24 hours: 40 events captured, deliveries, 3 dead."
-3. **Inbox → Send test webhook:** "That was a real signed HTTP request to the public endpoint. Notice it appeared instantly through Server-Sent Events."
-4. **Open it:** "These are the exact headers and body, and the signature is verified. Two destinations: Local app succeeded immediately. Watch Flaky service: 503, then 503, then 200, with exponential backoff."
-5. **Sources → Tampered signature:** "Rejected with 401, stored for forensics, never forwarded."
-6. **Duplicate delivery:** "The same provider delivery ID was sent twice. The second is marked duplicate and creates no deliveries; this is idempotency."
+Before the interview, set `NGROK_AUTHTOKEN`, `GITHUB_TOKEN`, `GITHUB_REPO`, and `DEMO_TRAFFIC_SECONDS=10` in `.env`. Run `npm run dev:local`, sign in, and keep the GitHub repository open on your phone.
+
+1. **Overview:** "The Live webhook endpoint panel shows Redrive is public through ngrok, but only the webhook endpoint is exposed; this dashboard is private. A GitHub webhook is registered automatically, and sample traffic is flowing through the public URL."
+2. **Inbox:** "Watch: new webhooks keep arriving by themselves, labelled by type, through Server-Sent Events. Some are verified, one failed its signature, and one is a duplicate."
+3. **Your phone → star the repository** (or commit a small README change): "That's a real GitHub event. `star.created` just arrived, verified with the HMAC secret Redrive registered."
+4. **Open an event with two destinations:** "These are the exact headers and body. Local app succeeded immediately. Flaky service returned 503, then 503, then 200, with exponential backoff, and the timeline updated live."
+5. **Open a failed-signature event:** "It was rejected with 401 and stored for forensics, but never forwarded."
+6. **Open a duplicate:** "Same provider delivery ID, so it is marked duplicate and creates no deliveries. That's idempotency."
 7. **Needs attention → Redrive:** "These exhausted their retries. After fixing the service, one click resends them."
-8. **Second terminal → `npm run demo:traffic`:** "This is continuous mixed traffic. The dashboard keeps up live."
-9. **Close with:** "Delivery is at least once with a stable webhook ID for deduplication; claims are atomic with leases; it has 20 tests including concurrency and crash recovery."
+8. **Close with:** "Delivery is at least once with a stable webhook ID for deduplication; claims are atomic with leases; there are 30 tests, including concurrency, crash recovery, and the public endpoint exposing only webhooks."
+
+**If the network blocks ngrok**, the panel says so and the app keeps working locally. Automatic traffic still runs through the local API, so the demo continues.

@@ -50,19 +50,22 @@ if (alreadySeeded) {
 const { env } = await import('../config/env.js');
 const { createApp } = await import('../app.js');
 const { startWorker } = await import('../engine/worker.js');
+const { startPublicAccess } = await import('../public/index.js');
 const pino = (await import('pino')).default;
 
 await mongoose.connect(env.MONGODB_URI);
 const logger = pino({ level: 'info' });
 const worker = startWorker({ logger });
 const app = createApp({ logger, workerState: () => worker });
-const server = app.listen(env.PORT, '127.0.0.1', () => {
+let stopPublicAccess = async () => {};
+const server = app.listen(env.PORT, '127.0.0.1', async () => {
   logger.info({ port: env.PORT, persist }, 'Redrive local MongoDB mode is ready');
   const fromEnvFile = env.OWNER_PASSWORD !== 'redrive-local-demo-password';
   console.log(`\n  MongoDB:  ${persist ? 'mongodb://127.0.0.1:27017/redrive (data saved in .data/mongodb)' : 'temporary, wiped on exit'}`);
   console.log('  Open http://localhost:5173');
   console.log(`  Email:    ${env.OWNER_EMAIL}`);
-  console.log(`  Password: ${fromEnvFile ? '(OWNER_PASSWORD from your .env)' : env.OWNER_PASSWORD}\n`);
+  console.log(`  Password: ${fromEnvFile ? '(OWNER_PASSWORD from your .env)' : env.OWNER_PASSWORD}`);
+  stopPublicAccess = await startPublicAccess({ logger });
 });
 
 let closing = false;
@@ -70,6 +73,7 @@ async function shutdown(signal) {
   if (closing) return;
   closing = true;
   logger.info({ signal }, 'Stopping local MongoDB mode');
+  await stopPublicAccess();
   await worker.stop();
   await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   await mongoose.disconnect();

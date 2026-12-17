@@ -17,6 +17,7 @@ Admin success responses use `{ "data": ... }`; list responses include `nextCurso
 | GET, POST | `/api/sources` | List or create sources |
 | GET, PATCH, DELETE | `/api/sources/:id` | Read/update a source; delete only before events exist |
 | POST | `/api/sources/:id/simulate` | Send a real sample webhook through `/in/:token`. Body: `{ "kind": "valid" \| "tampered" \| "duplicate" }`; returns each ingest HTTP status |
+| GET | `/api/system` | Public endpoint status: ngrok tunnel URL, GitHub webhook registration, and automatic traffic. It contains no secrets. |
 | POST | `/api/sources/:id/destinations` | Create a forwarding destination |
 | PATCH, DELETE | `/api/destinations/:id` | Update or remove a destination |
 | POST | `/api/destinations/:id/test` | Queue a synthetic test event |

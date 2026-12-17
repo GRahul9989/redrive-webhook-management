@@ -31,6 +31,7 @@ Provider ──► Redrive /in/:token ──► store raw bytes + verify signatu
 | **Destinations** | Fan-out to multiple targets, outbound Standard Webhooks signing, timeouts, no redirect following, pause/resume, and auto-pause after repeated failures. |
 | **Live UI** | Overview, Inbox, event detail with an attempt timeline, Needs Attention, and source/destination management. Updates arrive through Server-Sent Events, with polling as a fallback. |
 | **Built-in simulator** | **Send test webhook**, **Tampered signature**, and **Duplicate delivery** buttons send real signed HTTP requests through the public ingest URL. |
+| **Live public endpoint** | Optional ngrok tunnel exposing only `/in/...`, automatic GitHub webhook registration for real repository events, and automatic background traffic. A demo needs no clicks. |
 | **Security** | Single owner account, bcrypt password, HTTP-only `SameSite=Strict` JWT cookie, Helmet headers, rate limits, Zod validation, consistent error shape with request IDs, and SSRF guard on destinations. |
 
 ## Technologies
@@ -88,55 +89,56 @@ npm install
 
 ## Running the application
 
-### Option A — zero configuration (recommended for a quick look)
+### Option A — local MongoDB, data kept between runs (recommended)
 
 ```bash
-npm run dev:memory
+npm run setup        # once: creates .env with generated secrets and prints your sign-in password
+npm run dev:local
 ```
 
-This starts a temporary MongoDB server, seeds demo data, and runs the API (`:4000`), web app (`:5173`), and local demo receiver (`:4100`). The first run downloads the MongoDB binary once.
+This starts a **real MongoDB server** on `127.0.0.1:27017`, with data stored in `.data/mongodb`. It seeds demo data on the first run only, then starts the API (`:4000`), web app (`:5173`), and local demo receiver (`:4100`). Docker, Atlas, and a MongoDB install are not needed; the `mongod` binary is downloaded once. `npm run reset:local` wipes the data and reseeds it.
 
-Open **http://localhost:5173** and sign in with the email and password printed in the terminal. Without a `.env` file, those are `owner@example.com` / `redrive-local-demo-password`. Data is discarded when you press Ctrl+C.
+Open **http://localhost:5173** and sign in with the email and password from `.env`, which are also printed in the terminal. Without a `.env` file, use `owner@example.com` / `redrive-local-demo-password`.
 
-### Option B — persistent MongoDB (local or Atlas)
+`npm run dev:memory` is the same, but its data is discarded when you press Ctrl+C.
+
+### Option B — MongoDB Atlas or another MongoDB server
 
 ```bash
-npm run setup                     # creates .env with generated secrets and prints your sign-in password
-# For MongoDB Atlas, configure its URI (and allow this computer in Network Access):
-#   npm run setup -- --force --mongo "mongodb+srv://USER:PASSWORD@cluster.example.mongodb.net/redrive"
-npm run seed                      # first run only; clears Redrive collections and loads demo data
+npm run setup -- --force --mongo "mongodb+srv://<user>:<password>@<cluster-host>/redrive"
+npm run seed         # first run only; clears Redrive collections and loads demo data
 npm run dev
 ```
 
-For Atlas, add your current IP under **Network Access → IP Access List**. If the API cannot reach MongoDB, it exits with a message explaining what to check. A `MONGODB_URI` set in the shell or system environment takes precedence over the value in `.env`. For a database-free run, use Option A instead of `seed` and `dev`.
+Add your current IP under **Network Access → IP Access List** in Atlas. If the API cannot reach MongoDB, it exits with a message explaining what to check. Corporate TLS-inspection software can block Atlas; use Option A in that case.
 
 `npm run setup` sets `ALLOW_PRIVATE_DESTINATIONS=true` so the bundled `localhost` receiver works. **Set it to `false` for anything internet-facing.**
 
+## Live webhooks from the internet (automatic, no clicking)
+
+Add these to `.env` and start the app as usual. Each one is optional and works independently:
+
+| Setting | What it does |
+|---|---|
+| `NGROK_AUTHTOKEN` (free from [ngrok](https://dashboard.ngrok.com/get-started/your-authtoken)) | Publishes **only the webhook endpoint** (`/in/...`, served by a separate ingest-only server on `INGEST_PORT`) on a public HTTPS URL. The dashboard and API stay on localhost. |
+| `NGROK_DOMAIN` | Optional fixed ngrok domain, so the URL is the same every run |
+| `GITHUB_TOKEN` + `GITHUB_REPO` | At startup, Redrive registers a webhook on the repository that points to the public URL. GitHub sends a `ping` immediately, then every push, star, issue, and pull request arrives live with a verified signature. The webhook is removed on shutdown. The token needs **Webhooks: Read and write** on that repository. |
+| `DEMO_TRAFFIC_SECONDS` | Sends a realistic signed, tampered, or duplicate sample webhook every N seconds through the public URL, or locally without ngrok, so the dashboard stays active during a demo. |
+
+The **Overview** page shows a **Live webhook endpoint** panel with the public URL, GitHub status, and auto-traffic count. **Copy URL** on each source copies the public address. Step-by-step instructions are in [HOW-TO-RUN.md](HOW-TO-RUN.md#step-6b--make-it-live-on-the-internet-ngrok-and-github).
+
 ## Demo walkthrough (about 3 minutes)
 
-1. **Overview**: show the 24-hour stats and destinations.
-2. **Inbox → Send test webhook**: a real signed request goes to the ingest URL. The new row highlights and appears without a refresh.
-3. **Open the event**: it has two destinations. **Local app** succeeds immediately. **Flaky service** returns 503, then 503, then 200. Watch the attempt timeline update live as the backoff retries run.
-4. **Sources → Git host → Tampered signature**: the event is stored with signature **failed** (HTTP 401) and is never forwarded.
-5. **Duplicate delivery**: the same provider delivery ID is sent twice. The second request is marked **duplicate** and creates no deliveries.
+With the settings above, events arrive by themselves. You can narrate instead of clicking:
+
+1. **Overview**: the live endpoint panel shows the public URL and GitHub status, the 24-hour stats, and the events chart growing.
+2. **Inbox**: new rows appear and highlight every few seconds. They are labelled by type, such as `push`, `order.created`, `ping`, or `star.created`, and include verified, failed, and duplicate examples.
+3. **Real GitHub event**: star or commit to the repository from your phone. The `star.created` or `push` event appears within seconds.
+4. **Open an event that has two destinations**: **Local app** succeeds immediately. **Flaky service** returns 503, then 503, then 200, and the attempt timeline updates live as the backoff retries run.
+5. **Open a failed signature**: it is stored for inspection, rejected with HTTP 401, and never forwarded.
 6. **Needs attention**: redrive a dead-lettered delivery and watch it succeed.
-7. **Catch webhooks from anything**: copy the **Catch-all** URL and post to it:
-   ```bash
-   curl -X POST "http://localhost:5173/in/<token>" -H "content-type: application/json" -d "{\"hello\":\"world\"}"
-   ```
-8. **Continuous traffic**: in a second terminal, run `npm run demo:traffic`. It sends a realistic mix of signed, unsigned, tampered, and duplicate webhooks until stopped.
 
-To show retries exhausting and redrive, run `npm run receiver:mode -- fail`, send a webhook, wait for it to become **dead**, run `npm run receiver:mode -- ok`, then click **Redrive**.
-
-### Receiving real webhooks from GitHub or another provider
-
-Providers need a public HTTPS URL. Expose the API port with a tunnel, for example `ngrok http 4000` or `cloudflared tunnel --url http://localhost:4000`:
-
-1. In Redrive, create a source with **HMAC SHA-256** and a secret you choose. Set the deduplication header to `x-github-delivery`.
-2. In GitHub, go to **Repository → Settings → Webhooks → Add webhook**. Set **Payload URL** to `https://<tunnel-host>/in/<token>`, **Content type** to `application/json`, and **Secret** to the same secret.
-3. Push a commit or click **Redeliver** in GitHub; the event appears live in the Inbox.
-
-A tunnel exposes the whole API port, but management routes still require sign-in. Change the default owner password first, and stop the tunnel after the demo.
+The manual tools still work: the **Send test webhook**, **Tampered signature**, and **Duplicate delivery** buttons; `npm run demo:traffic`; and `curl` to the **Catch-all** source URL. To show retries running out, run `npm run receiver:mode -- fail`, wait for a delivery to become **dead**, run `npm run receiver:mode -- ok`, then click **Redrive**.
 
 ## Screenshots
 
@@ -167,6 +169,11 @@ Integration tests use a throwaway in-memory MongoDB and real HTTP. They cover:
 - fail-then-succeed retries
 - the owner-visible ingest URL
 - the simulator's signed, tampered, and duplicate paths
+- event-type labelling
+- the ingest-only public app refusing every `/api` route
+- automatic background traffic arriving without any clicks
+
+Unit tests also cover GitHub webhook registration against a fake GitHub API, including stale-hook cleanup and permission errors.
 
 CI runs the same checks on every push.
 

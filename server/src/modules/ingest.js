@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { publish } from '../lib/eventBus.js';
+import { detectEventType } from '../lib/eventType.js';
 import { verifySignature } from '../lib/signatures.js';
 import { AppError } from '../lib/errors.js';
 import { asyncRoute } from '../lib/asyncRoute.js';
@@ -74,6 +75,7 @@ router.all('/:token', ingestLimiter, asyncRoute(async (req, res) => {
     body: req.body,
     bodySize: req.body.byteLength,
     contentType: getHeader('content-type') ?? 'application/octet-stream',
+    eventType: detectEventType(headers, req.body),
     ip: req.ip,
     signature: {
       status: source.verification.scheme === 'none' ? 'not_configured' : signature.valid ? 'verified' : 'failed',

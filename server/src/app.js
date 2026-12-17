@@ -11,7 +11,12 @@ import { ingestRouter } from './modules/ingest.js';
 import { AppError } from './lib/errors.js';
 import { env } from './config/env.js';
 
-export function createApp({ logger = pino({ level: 'silent' }), workerState = () => null } = {}) {
+/**
+ * Builds the Express app. With `ingestOnly`, only the public webhook endpoint (/in/:token) and a
+ * health check are mounted — this is the app exposed through the ngrok tunnel, so the dashboard
+ * and management API are never reachable from the internet.
+ */
+export function createApp({ logger = pino({ level: 'silent' }), workerState = () => null, ingestOnly = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
@@ -49,8 +54,12 @@ export function createApp({ logger = pino({ level: 'silent' }), workerState = ()
     });
   });
   app.use('/in', express.raw({ type: () => true, limit: '256kb' }), ingestRouter);
-  app.use('/api', express.json({ limit: '1mb', strict: true }), cookieParser(), apiRouter);
-  if (env.NODE_ENV === 'production') {
+  if (ingestOnly) {
+    app.get('/', (_req, res) => res.json({ service: 'redrive-ingest', usage: 'POST /in/<source-token>' }));
+  } else {
+    app.use('/api', express.json({ limit: '1mb', strict: true }), cookieParser(), apiRouter);
+  }
+  if (env.NODE_ENV === 'production' && !ingestOnly) {
     const clientDist = fileURLToPath(new URL('../../client/dist', import.meta.url));
     app.use(express.static(clientDist));
     app.get(/.*/, (req, res, next) => {
