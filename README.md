@@ -4,6 +4,8 @@
 
 Built with the MERN stack (MongoDB, Express, React, Node.js) for the Frigga Cloud Software Developer Intern assessment.
 
+> **Start here:** [SETUP.md](SETUP.md) (keys and step-by-step setup) · [Interview Handbook](docs/INTERVIEW-HANDBOOK.md) ([PDF](docs/Redrive-Interview-Handbook.pdf)) (how everything works)
+
 ![Inbox](docs/screenshots/inbox.png)
 
 ## The problem
@@ -40,7 +42,10 @@ Provider ──► Redrive /in/:token ──► store raw bytes + verify signatu
 - **Express 5** on **Node.js 24**: REST API, raw-body ingestion, delivery worker, and SSE stream
 - **React 18**, **React Router 7**, **TanStack Query 5**, and **Vite 8**: single-page UI
 - **Zod 4** validation, **Pino** logging, **Helmet**, and **express-rate-limit**
+- **@ngrok/ngrok** SDK for the public webhook URL and the **GitHub REST API** for automatic webhook registration
 - **Vitest**, **Supertest**, and **mongodb-memory-server** for tests; **ESLint** and **GitHub Actions** CI
+
+A full explanation of every tool and why it was chosen is in the [Interview Handbook](docs/INTERVIEW-HANDBOOK.md#5-every-tool-we-used-and-why).
 
 ## Architecture
 
@@ -77,7 +82,7 @@ More detail is in [docs/architecture.md](docs/architecture.md), [docs/api.md](do
 
 ## Setup and installation
 
-> **New to the project? Follow [HOW-TO-RUN.md](HOW-TO-RUN.md).** It walks from installing Node.js to watching webhooks arrive live, with troubleshooting. **To understand every page and design decision, read [docs/PROJECT-GUIDE.md](docs/PROJECT-GUIDE.md).**
+> **New to the project? Follow [SETUP.md](SETUP.md).** It explains which keys you need, where to get them, and every step from a fresh laptop to live webhooks. **To understand how everything works, read the [Interview Handbook](docs/INTERVIEW-HANDBOOK.md) ([PDF](docs/Redrive-Interview-Handbook.pdf)).**
 
 **Requirements:** Node.js **20.19 or newer** (24 recommended) and npm. Docker is not required.
 
@@ -125,7 +130,7 @@ Add these to `.env` and start the app as usual. Each one is optional and works i
 | `GITHUB_TOKEN` + `GITHUB_REPO` | At startup, Redrive registers a webhook on the repository that points to the public URL. GitHub sends a `ping` immediately, then every push, star, issue, and pull request arrives live with a verified signature. The webhook is removed on shutdown. The token needs **Webhooks: Read and write** on that repository. |
 | `DEMO_TRAFFIC_SECONDS` | Sends a realistic signed, tampered, or duplicate sample webhook every N seconds through the public URL, or locally without ngrok, so the dashboard stays active during a demo. |
 
-The **Overview** page shows a **Live webhook endpoint** panel with the public URL, GitHub status, and auto-traffic count. **Copy URL** on each source copies the public address. Step-by-step instructions are in [HOW-TO-RUN.md](HOW-TO-RUN.md#step-6b--make-it-live-on-the-internet-ngrok-and-github).
+The **Overview** page shows a **Live webhook endpoint** panel with the public URL, GitHub status, and auto-traffic count. **Copy URL** on each source copies the public address. Step-by-step instructions, including how to create each token, are in [SETUP.md](SETUP.md).
 
 ## Demo walkthrough (about 3 minutes)
 
