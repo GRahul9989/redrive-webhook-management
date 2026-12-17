@@ -1,0 +1,12 @@
+{
+  "name": "@redrive/receiver",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node src/server.js",
+    "start": "node src/server.js",
+    "demo:send": "node src/send.js",
+    "demo:traffic": "node src/traffic.js",
+    "receiver:mode": "node src/set-mode.js"
+  }
+}

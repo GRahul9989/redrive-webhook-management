@@ -1,0 +1,15 @@
+node_modules/
+**/node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+atlas-credentials.env
+# Assessment inputs (personal email / planning material) are kept out of the public repository.
+Gmail - Technical Assessment*.pdf
+blackbelt-blueprint.html
+.redrive-demo.json
+tools/receiver/.redrive-demo.json
+*.log
+.DS_Store
