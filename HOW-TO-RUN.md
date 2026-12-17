@@ -49,7 +49,7 @@ npm install
   npm run setup
   ```
 
-  This generates secure secrets and **prints your sign-in password**. For the easiest run, continue with **Option A** (`npm run dev:memory`); setup does not install or start a persistent MongoDB server.
+  This generates secure secrets and **prints your sign-in password**. Then continue with **Option A** (`npm run dev:local`) in Step 5.
   To use MongoDB Atlas, run this instead:
 
   ```powershell
@@ -61,28 +61,45 @@ If `npm run setup` prints a local MongoDB URI but `npm run seed` tries another d
 
 ## Step 5 — Start Redrive
 
-Pick **one** option.
+Pick **one** option. **Option A is recommended.**
 
-### Option A — temporary database (always works, best for a quick demo)
+### Option A — local MongoDB that keeps your data (recommended, no Docker or Atlas)
 
 ```powershell
-npm run dev:memory
+npm run dev:local
 ```
 
-This starts a temporary MongoDB server, demo data, the API, the website, and a demo receiver. The first time, it downloads MongoDB once, which can take a minute. Wait until the terminal shows:
+This starts a **real MongoDB server on your laptop** at `mongodb://127.0.0.1:27017/redrive`, with its data saved in the project's `.data/mongodb` folder. It also starts the API, website, and demo receiver.
+
+- **The first run** downloads MongoDB once, which can take a minute or two, then loads demo data.
+- **Later runs keep everything** you created: events, sources, and destinations.
+- To start again from fresh demo data, stop the app and run `npm run reset:local`.
+
+Wait until the terminal shows:
 
 ```
+  MongoDB:  mongodb://127.0.0.1:27017/redrive (data saved in .data/mongodb)
   Open http://localhost:5173
   Email:    owner@example.com
   Password: ...
 ```
 
-Data is wiped when you stop it.
+> Want to look inside the database? Install [MongoDB Compass](https://www.mongodb.com/products/tools/compass) and connect to `mongodb://127.0.0.1:27017` while the app is running. Open the `redrive` database to see the `events`, `deliveries`, `sources`, `destinations`, and `users` collections fill up live.
 
-### Option B — your MongoDB Atlas database (data persists)
+### Option B — temporary database (throwaway quick demo)
 
-1. Make sure Atlas allows this computer. In Atlas, open **IP Access List** under **Network Access** in the left menu. Click **Add IP Address** and add this computer's current public IP, then wait until it shows **Active**.
-2. **First time only**, load the demo data. This clears any existing Redrive data:
+```powershell
+npm run dev:memory
+```
+
+This is the same as Option A, but the data is **wiped** when you stop it.
+
+### Option C — your MongoDB Atlas cloud database
+
+> **Company laptops often block this.** Security software such as Netskope or Zscaler can break the TLS connection to Atlas, which shows up as `ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR` or *"Could not connect to MongoDB."* That is a network policy, not a bug. Use Option A on such laptops.
+
+1. In Atlas, open **IP Access List** under **Network Access** in the left menu. Add this computer's current public IP and wait until it shows **Active**.
+2. **First time only**, load the demo data. This clears any existing Redrive data in that database:
 
    ```powershell
    npm run seed
@@ -94,14 +111,16 @@ Data is wiped when you stop it.
    npm run dev
    ```
 
-If you see *"Could not connect to MongoDB"*, check the Atlas IP list or use Option A.
+4. Check <http://127.0.0.1:4000/healthz>. It must show `"mongo":"connected"`.
 
 ## Step 6 — Sign in
 
 1. Open **<http://localhost:5173>**.
-2. Enter the email and password from Step 4. With Option A and no `.env`, use `owner@example.com` / `redrive-local-demo-password`.
+2. Enter the email and password from Step 4. If there is no `.env` file, use `owner@example.com` / `redrive-local-demo-password`.
 
 The sidebar should show a green **Live updates on** indicator.
+
+> **What is each page?** [docs/PROJECT-GUIDE.md](docs/PROJECT-GUIDE.md) explains every screen, how a webhook flows through the system, and likely interview questions.
 
 ## Step 7 — Watch it catch webhooks live (demo script)
 
@@ -172,10 +191,11 @@ If Git asks you to sign in, use the **PARZIVALPRIME** GitHub account. `.env`, `a
 | Problem | Fix |
 |---|---|
 | `EADDRINUSE` / port 4000, 4100, or 5173 already in use | Another copy is still running. Close that terminal or press Ctrl+C in it, then start again. |
-| *Could not connect to MongoDB* | Add your current IP in Atlas **Network Access**, check `MONGODB_URI` in `.env`, or use `npm run dev:memory`. |
-| Atlas error `ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR` or `SELF_SIGNED_CERT_IN_CHAIN` | A company security agent, such as Netskope or Zscaler, is intercepting the connection. Use a personal laptop or `npm run dev:memory`. |
-| *Email or password is incorrect* | Use the `OWNER_EMAIL` and `OWNER_PASSWORD` values from `.env`. With Option B, run `npm run seed` after changing them. |
+| *Could not connect to MongoDB* | Add your current IP in Atlas **Network Access**, check `MONGODB_URI` in `.env`, or use `npm run dev:local`. |
+| Atlas error `ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR` or `SELF_SIGNED_CERT_IN_CHAIN` | A company security agent, such as Netskope or Zscaler, is intercepting the connection. Use `npm run dev:local`, or Atlas from a personal laptop. |
+| *Could not start local MongoDB on port 27017* | An earlier `dev:local` or another MongoDB is still running. Close that terminal and try again. |
+| *Email or password is incorrect* | Use the `OWNER_EMAIL` and `OWNER_PASSWORD` values from `.env`. If you changed them after the first run, run `npm run reset:local` (Option A) or `npm run seed` (Option C) so the account is recreated. |
 | *Too many sign-in attempts* | Login is limited to 5 tries per 15 minutes. Wait, or restart the app. |
 | `npm` blocked in PowerShell | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or use Command Prompt. |
-| `demo:send` says *Run npm run seed first* | Start the app at least once with `npm run dev:memory`, or run `npm run seed`, so the demo source exists. |
+| `demo:send` says *Run npm run seed first* | Start the app at least once with `npm run dev:local`, or run `npm run seed`, so the demo source exists. |
 | Deliveries to *Local app* fail with a configuration error | Set `ALLOW_PRIVATE_DESTINATIONS=true` in `.env`; it is needed for the local demo receiver. Restart the app. |

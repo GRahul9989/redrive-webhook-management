@@ -76,7 +76,7 @@ More detail is in [docs/architecture.md](docs/architecture.md), [docs/api.md](do
 
 ## Setup and installation
 
-> **New to the project? Follow [HOW-TO-RUN.md](HOW-TO-RUN.md).** It walks from installing Node.js to watching webhooks arrive live, with troubleshooting.
+> **New to the project? Follow [HOW-TO-RUN.md](HOW-TO-RUN.md).** It walks from installing Node.js to watching webhooks arrive live, with troubleshooting. **To understand every page and design decision, read [docs/PROJECT-GUIDE.md](docs/PROJECT-GUIDE.md).**
 
 **Requirements:** Node.js **20.19 or newer** (24 recommended) and npm. Docker is not required.
 

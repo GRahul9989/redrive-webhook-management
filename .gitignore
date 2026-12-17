@@ -6,6 +6,7 @@ coverage/
 .env.*
 !.env.example
 atlas-credentials.env
+.data/
 # Assessment inputs (personal email / planning material) are kept out of the public repository.
 Gmail - Technical Assessment*.pdf
 blackbelt-blueprint.html
